@@ -8,6 +8,7 @@ node_modules/
 coverage/
 tests/
 scripts/
+infra/
 /*.json
 !/host.json
 !/package.json

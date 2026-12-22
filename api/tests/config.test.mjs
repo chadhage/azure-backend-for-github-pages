@@ -38,6 +38,16 @@ test('missing registry, audience, code secret, mail configuration, or production
   await assert.rejects(loadConfig({ ...BASE, ACS_EMAIL_SENDER: 'Display Name <sender@example.test>' }));
 });
 
+test('unresolved Key Vault references cannot become invitation secrets', async () => {
+  for (const reference of [
+    '@Microsoft.KeyVault(VaultName=example-vault;SecretName=invite-code-secret)',
+    '@Microsoft.KeyVault(SecretUri=https://example-vault.vault.azure.net/secrets/invite-code-secret)',
+    ' \t@microsoft.keyvault(VaultName=example-vault;SecretName=invite-code-secret)',
+  ]) {
+    await assert.rejects(loadConfig({ ...BASE, INVITE_CODE_SECRET: reference }), /unresolved Key Vault reference/);
+  }
+});
+
 test('registry accepts owner-configured repositories only, with exact sites, origins, and client GUIDs', () => {
   const registry = createProjectRegistry(PROJECTS);
   assert.equal(registry.get(PROJECTS[0].id).clientIds[0], CLIENT);

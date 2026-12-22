@@ -70,6 +70,9 @@ export async function loadConfig(env = process.env) {
       Buffer.byteLength(env.INVITE_CODE_SECRET) > 512) {
     throw new Error('INVITE_CODE_SECRET must contain 32–512 bytes of securely generated secret material.');
   }
+  if (/^\s*@Microsoft\.KeyVault\(/i.test(env.INVITE_CODE_SECRET)) {
+    throw new Error('INVITE_CODE_SECRET contains an unresolved Key Vault reference.');
+  }
   if (!env.ACS_EMAIL_ENDPOINT || !env.ACS_EMAIL_SENDER) {
     throw new Error('ACS_EMAIL_ENDPOINT and ACS_EMAIL_SENDER are required.');
   }

@@ -232,9 +232,11 @@ Do not treat its Azure Functions `authLevel: anonymous` as public resource acces
 If platform authentication or platform CORS is also configured, ensure it does
 not preempt the API's Bearer-token checks or block the registered Pages origins.
 Deploy only after separate operator approval; no deployment commands are run
-by this implementation. `.funcignore` excludes tests, local environment files,
-private planning artifacts, and example configuration; it retains the license
+by this implementation. `.funcignore` excludes tests, provisioning files, local
+environment files, private planning artifacts, and example configuration; it retains the license
 and notice.
+
+For provisioning files and setup commands, see [Azure infrastructure](infra/README.md).
 
 Required app settings:
 
@@ -256,6 +258,8 @@ when sizing PostgreSQL connection capacity. Keep `INVITE_CODE_SECRET` stable
 across workers; rotation invalidates outstanding verification codes, not
 memberships. Store it privately (for example via a Key Vault app-setting
 reference), never in the browser or a committed file.
+Startup rejects unresolved Key Vault references; verify reference resolution
+before enabling the API.
 
 For local development:
 
