@@ -1,0 +1,18 @@
+[
+  {
+    "id": "chadhage.assessments",
+    "repository": "chadhage/assessments",
+    "name": "Assessment library",
+    "siteUrl": "https://chadhage.github.io/assessments/workspaces.html",
+    "origins": ["https://chadhage.github.io"],
+    "clientIds": ["11111111-2222-4333-8444-555555555555"]
+  },
+  {
+    "id": "your-org.second-repository",
+    "repository": "your-org/second-repository",
+    "name": "Second repository",
+    "siteUrl": "https://your-org.github.io/second-repository/workspaces.html",
+    "origins": ["https://your-org.github.io"],
+    "clientIds": ["33333333-4444-4555-8666-777777777777"]
+  }
+]

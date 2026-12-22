@@ -1,0 +1,20 @@
+Unofficial workspace backend for GitHub Pages
+
+This software provides optional shared workspaces for operator-registered
+GitHub Pages sites. It is not an official Microsoft or GitHub service.
+Product references do not imply sponsorship, endorsement, or certification.
+
+Copyright (c) 2026 Microsoft Corporation. Original project code is provided
+under the MIT License in the accompanying LICENSE file.
+
+Microsoft and the Microsoft product and service names referenced by this
+project are trademarks or registered trademarks of the Microsoft group of
+companies. GitHub and other product and service names belong to their
+respective owners.
+
+The MIT License does not grant trademark rights. Use of Microsoft brand assets
+is subject to the Microsoft Trademark and Brand Guidelines:
+https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks
+
+Third-party packages retain their respective licenses and notices, supplied
+with those packages.

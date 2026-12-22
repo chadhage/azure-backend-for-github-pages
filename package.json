@@ -1,0 +1,25 @@
+{
+  "name": "azure-backend-for-github-pages",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "api/functions/*.mjs",
+  "scripts": {
+    "start": "node api/server.mjs",
+    "db:migrate": "node api/migrate.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@azure/communication-email": "^1.1.0",
+    "@azure/functions": "^4.17.1",
+    "@azure/identity": "^4.14.1",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

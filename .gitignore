@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+local.settings.json
+*.key
+*.pem
+node_modules/
+.azure/
+.copilot-azure/
+test-results/
+api/.data/

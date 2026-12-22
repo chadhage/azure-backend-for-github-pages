@@ -1,0 +1,10 @@
+[
+  {
+    "id": "chadhage.assessments",
+    "repository": "chadhage/assessments",
+    "name": "Assessment library (local)",
+    "siteUrl": "http://localhost:8080/workspaces.html",
+    "origins": ["http://localhost:8080"],
+    "clientIds": ["11111111-2222-4333-8444-555555555555"]
+  }
+]
