@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createAuthenticator } from '../auth.mjs';
-import { CLIENT } from '../testing/harness.mjs';
+import { CLIENT } from '../testing/fixtures.mjs';
 
 const AUDIENCE = '22222222-3333-4444-8555-666666666666';
 const TENANT = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -63,6 +63,14 @@ test('work/school and personal accounts use the same common-v2 validation and te
   const explicitPersonalKey = createAuthenticator({ audience: AUDIENCE, keyResolver: resolver(`https://login.microsoftonline.com/${PERSONAL}/v2.0`), clock: () => NOW });
   assert.equal((await verify(await token({ tid: PERSONAL, iss: `https://login.microsoftonline.com/${PERSONAL}/v2.0` }), explicitPersonalKey)).tenantId, PERSONAL);
   await rejects(await token(), explicitPersonalKey);
+});
+
+test('optional tenant restriction accepts only the configured tenant', async () => {
+  const restricted = createAuthenticator({ audience: AUDIENCE, tenantId: TENANT.toUpperCase(), keyResolver: resolver(), clock: () => NOW });
+  assert.equal((await verify(await token(), restricted)).tenantId, TENANT);
+  await rejects(await token({ tid: PERSONAL, iss: `https://login.microsoftonline.com/${PERSONAL}/v2.0` }), restricted);
+  assert.throws(() => createAuthenticator({ audience: AUDIENCE, tenantId: '' }));
+  assert.throws(() => createAuthenticator({ audience: AUDIENCE, tenantId: 'common' }));
 });
 
 test('audience is the exact API GUID, not a SPA ID, Graph token, URI, or audience array', async () => {

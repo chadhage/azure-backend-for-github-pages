@@ -9,10 +9,11 @@ function unauthorized() {
   return new ApiError(401, 'invalid_token', 'A valid delegated Microsoft access token for this API is required.');
 }
 
-export function createAuthenticator({ audience, scope = 'Workspace.Access', keyResolver, clock = () => new Date() }) {
+export function createAuthenticator({ audience, scope = 'Workspace.Access', tenantId, keyResolver, clock = () => new Date() }) {
   if (typeof audience !== 'string' || !GUID.test(audience) ||
-      typeof scope !== 'string' || !/^[a-zA-Z][a-zA-Z0-9._-]{0,99}$/.test(scope)) {
-    throw new Error('AUTH_AUDIENCE must be an API application GUID and AUTH_SCOPE must be a delegated scope name.');
+      typeof scope !== 'string' || !/^[a-zA-Z][a-zA-Z0-9._-]{0,99}$/.test(scope) ||
+      (tenantId !== undefined && (typeof tenantId !== 'string' || !GUID.test(tenantId)))) {
+    throw new Error('AUTH_AUDIENCE and AUTH_TENANT_ID must be GUIDs and AUTH_SCOPE must be a delegated scope name.');
   }
   const keys = keyResolver ?? createRemoteJWKSet(COMMON_KEYS, { timeoutDuration: 5000 });
   if (typeof keys !== 'function' || typeof keys.jwks !== 'function') {
@@ -29,6 +30,7 @@ export function createAuthenticator({ audience, scope = 'Workspace.Access', keyR
         currentDate: new Date(clock()),
       });
       if (typeof payload.tid !== 'string' || !GUID.test(payload.tid) ||
+          (tenantId !== undefined && payload.tid.toLowerCase() !== tenantId.toLowerCase()) ||
           typeof payload.oid !== 'string' || !GUID.test(payload.oid) ||
           typeof payload.sub !== 'string' || !payload.sub ||
           payload.aud !== audience || payload.ver !== '2.0' ||

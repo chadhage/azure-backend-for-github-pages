@@ -5,13 +5,9 @@ param planResourceId string
 param deploymentContainerUri string
 param storageAccountName string
 param applicationInsightsConnectionString string
-param keyVaultName string
-param inviteSecretName string
 param apiApplicationId string
+param authenticationTenantId string
 param workspaceProjectsJson string
-param databaseUrl string
-param emailEndpoint string
-param emailSenderAddress string
 param enableWorkspaceApi bool
 
 resource app 'Microsoft.Web/sites@2026-08-01' = {
@@ -79,32 +75,12 @@ resource app 'Microsoft.Web/sites@2026-08-01' = {
           value: workspaceProjectsJson
         }
         {
-          name: 'DATABASE_URL'
-          value: databaseUrl
+          name: 'AUTH_TENANT_ID'
+          value: authenticationTenantId
         }
         {
-          name: 'DATABASE_AUTH'
-          value: 'managed_identity'
-        }
-        {
-          name: 'DATABASE_ALLOW_INSECURE_LOCALHOST'
-          value: 'false'
-        }
-        {
-          name: 'DATABASE_POOL_MAX'
-          value: '2'
-        }
-        {
-          name: 'INVITE_CODE_SECRET'
-          value: '@Microsoft.KeyVault(VaultName=${keyVaultName};SecretName=${inviteSecretName})'
-        }
-        {
-          name: 'ACS_EMAIL_ENDPOINT'
-          value: emailEndpoint
-        }
-        {
-          name: 'ACS_EMAIL_SENDER'
-          value: emailSenderAddress
+          name: 'STORAGE_ACCOUNT_NAME'
+          value: storageAccountName
         }
         {
           name: 'AzureWebJobsStorage__accountName'

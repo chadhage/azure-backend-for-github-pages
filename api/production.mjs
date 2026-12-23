@@ -1,29 +1,21 @@
-import { createApp } from './app.mjs';
+import { createStorageApp } from './app.mjs';
 import { createAuthenticator } from './auth.mjs';
-import { loadConfig } from './config.mjs';
-import { createPgDatabase } from './db.mjs';
-import { createProductionMailer } from './mailer.mjs';
+import { loadStorageConfig } from './storage-config.mjs';
+import { createStorageClients } from './storage.mjs';
 
 export async function createProductionRuntime(env = process.env) {
-  const config = await loadConfig(env);
-  const { DefaultAzureCredential } = await import('@azure/identity');
-  const credential = new DefaultAzureCredential(config.credentialOptions);
-  const db = await createPgDatabase(config.database, { credential });
-  try {
-    const mailer = await createProductionMailer(config.email, credential);
-    return {
-      handle: createApp({
-        db, mailer,
-        projects: config.projects,
-        codeSecret: config.codeSecret,
-        authenticate: createAuthenticator({ audience: config.audience, scope: config.scope }),
-      }),
-      close: () => db.close(),
-    };
-  } catch (error) {
-    await db.close();
-    throw error;
-  }
+  const config = await loadStorageConfig(env);
+  const { DefaultAzureCredential, ManagedIdentityCredential } = await import('@azure/identity');
+  const credential = config.local ? new DefaultAzureCredential()
+    : new ManagedIdentityCredential(config.managedIdentityClientId);
+  const storage = createStorageClients(config.storageAccountName, credential);
+  return {
+    handle: createStorageApp({
+      storage, projects: config.projects,
+      authenticate: createAuthenticator({ audience: config.audience, scope: config.scope, tenantId: config.tenantId }),
+    }),
+    close: async () => {},
+  };
 }
 
 let runtime;

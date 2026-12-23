@@ -1,0 +1,120 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GitHub Pages Backend API",
+    "version": "2.0.0",
+    "description": "Workspace assessments and run datasets use Azure Tables. Generic records use blobs. Owners grant access using same-tenant principal IDs; no directory lookup or email delivery is used."
+  },
+  "servers": [{ "url": "/api" }],
+  "security": [{ "bearerAuth": [], "project": [] }],
+  "paths": {
+    "/openapi.json": {
+      "get": { "operationId": "getOpenApi", "summary": "Get this OpenAPI document", "responses": { "200": { "description": "OpenAPI document" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/session": {
+      "get": { "operationId": "getSession", "summary": "Get current user and project", "responses": { "200": { "description": "Current user and project" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/assessments": {
+      "get": { "operationId": "listMyAssessments", "summary": "List accessible assessments across workspaces", "responses": { "200": { "description": "Accessible assessments, each with a workspaceId", "content": { "application/json": { "schema": { "type": "object", "required": ["assessments"], "properties": { "assessments": { "type": "array", "items": { "allOf": [{ "$ref": "#/components/schemas/Assessment" }, { "type": "object", "required": ["workspaceId"], "properties": { "workspaceId": { "type": "string", "format": "uuid" } } }] } } } } } } }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/workspaces": {
+      "get": { "operationId": "listWorkspaces", "summary": "List accessible workspaces", "responses": { "200": { "description": "Workspace list", "content": { "application/json": { "schema": { "type": "object", "required": ["workspaces"], "properties": { "workspaces": { "type": "array", "items": { "$ref": "#/components/schemas/Workspace" } } } } } } }, "default": { "$ref": "#/components/responses/Error" } } },
+      "post": { "operationId": "createWorkspace", "summary": "Create a private workspace", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["name", "organization"], "properties": { "name": { "type": "string", "maxLength": 200 }, "organization": { "type": "string", "maxLength": 300 } } } } } }, "responses": { "201": { "description": "Created workspace", "content": { "application/json": { "schema": { "type": "object", "required": ["workspace"], "properties": { "workspace": { "$ref": "#/components/schemas/Workspace" } } } } } }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/workspaces/{workspaceId}": {
+      "parameters": [{ "$ref": "#/components/parameters/WorkspaceId" }],
+      "get": { "operationId": "getWorkspace", "summary": "Get workspace, participants and accessible assessments", "responses": { "200": { "description": "Workspace details", "content": { "application/json": { "schema": { "type": "object", "required": ["workspace", "members", "assessments"], "properties": { "workspace": { "$ref": "#/components/schemas/Workspace" }, "members": { "type": "array", "items": { "$ref": "#/components/schemas/Member" } }, "assessments": { "type": "array", "items": { "$ref": "#/components/schemas/Assessment" } } } } } } }, "default": { "$ref": "#/components/responses/Error" } } },
+      "delete": { "operationId": "deleteWorkspace", "summary": "Delete a workspace as its owner", "description": "Makes the workspace inaccessible; retained run entities require separate cleanup.", "responses": { "204": { "description": "Deleted" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/workspaces/{workspaceId}/members": {
+      "parameters": [{ "$ref": "#/components/parameters/WorkspaceId" }],
+      "post": { "operationId": "addWorkspaceMember", "summary": "Add a participant by tenant and object ID; no email is sent", "requestBody": { "$ref": "#/components/requestBodies/PrincipalGrant" }, "responses": { "201": { "description": "Added participant", "content": { "application/json": { "schema": { "type": "object", "properties": { "member": { "$ref": "#/components/schemas/Member" } } } } } }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/workspaces/{workspaceId}/members/{principalId}": {
+      "parameters": [{ "$ref": "#/components/parameters/WorkspaceId" }, { "$ref": "#/components/parameters/PrincipalId" }],
+      "delete": { "operationId": "removeWorkspaceMember", "summary": "Remove a participant and all their assessment grants", "responses": { "204": { "description": "Removed" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/workspaces/{workspaceId}/assessments": {
+      "parameters": [{ "$ref": "#/components/parameters/WorkspaceId" }],
+      "get": { "operationId": "listWorkspaceAssessments", "summary": "List assessments accessible to the caller", "responses": { "200": { "description": "Assessments", "content": { "application/json": { "schema": { "type": "object", "properties": { "assessments": { "type": "array", "items": { "$ref": "#/components/schemas/Assessment" } } } } } } }, "default": { "$ref": "#/components/responses/Error" } } },
+      "post": { "operationId": "createAssessment", "summary": "Create an assessment with no participant grants", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["title"], "properties": { "title": { "type": "string", "maxLength": 200 } } } } } }, "responses": { "201": { "description": "Created assessment", "content": { "application/json": { "schema": { "type": "object", "properties": { "assessment": { "$ref": "#/components/schemas/Assessment" } } } } } }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/workspaces/{workspaceId}/assessments/{assessmentId}": {
+      "parameters": [{ "$ref": "#/components/parameters/WorkspaceId" }, { "$ref": "#/components/parameters/AssessmentId" }],
+      "get": { "operationId": "getAssessment", "summary": "Get an accessible assessment", "description": "The owner also receives a participants array of granted principal IDs.", "responses": { "200": { "description": "Assessment", "content": { "application/json": { "schema": { "type": "object", "properties": { "assessment": { "$ref": "#/components/schemas/Assessment" } } } } } }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/workspaces/{workspaceId}/assessments/{assessmentId}/participants/{principalId}": {
+      "parameters": [{ "$ref": "#/components/parameters/WorkspaceId" }, { "$ref": "#/components/parameters/AssessmentId" }, { "$ref": "#/components/parameters/PrincipalId" }],
+      "put": { "operationId": "grantAssessmentAccess", "summary": "Grant an existing workspace participant access", "responses": { "204": { "description": "Granted" }, "default": { "$ref": "#/components/responses/Error" } } },
+      "delete": { "operationId": "revokeAssessmentAccess", "summary": "Revoke participant access", "responses": { "204": { "description": "Revoked" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/workspaces/{workspaceId}/assessments/{assessmentId}/runs": {
+      "parameters": [{ "$ref": "#/components/parameters/WorkspaceId" }, { "$ref": "#/components/parameters/AssessmentId" }],
+      "get": { "operationId": "listRuns", "summary": "List runs for an accessible assessment", "responses": { "200": { "description": "Run metadata", "content": { "application/json": { "schema": { "type": "object", "properties": { "runs": { "type": "array", "items": { "$ref": "#/components/schemas/Run" } } } } } } }, "default": { "$ref": "#/components/responses/Error" } } },
+      "post": { "operationId": "createRun", "summary": "Create a run and its dataset", "requestBody": { "$ref": "#/components/requestBodies/NewRun" }, "responses": { "201": { "$ref": "#/components/responses/Run" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/workspaces/{workspaceId}/assessments/{assessmentId}/runs/{runId}": {
+      "parameters": [{ "$ref": "#/components/parameters/WorkspaceId" }, { "$ref": "#/components/parameters/AssessmentId" }, { "$ref": "#/components/parameters/RunId" }],
+      "get": { "operationId": "getRun", "summary": "Get a run and its dataset", "responses": { "200": { "$ref": "#/components/responses/Run" }, "default": { "$ref": "#/components/responses/Error" } } },
+      "put": { "operationId": "updateRun", "summary": "Replace a shared run dataset", "description": "Use the last read version; stale writes receive 409.", "requestBody": { "$ref": "#/components/requestBodies/UpdateRun" }, "responses": { "200": { "$ref": "#/components/responses/Run" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/data": {
+      "get": { "operationId": "listRecords", "summary": "List accessible generic blob records", "responses": { "200": { "description": "Generic record list" }, "default": { "$ref": "#/components/responses/Error" } } },
+      "post": { "operationId": "createRecord", "summary": "Create a generic blob record", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["name", "kind", "value"], "properties": { "name": { "type": "string", "maxLength": 200 }, "kind": { "enum": ["json", "binary"] }, "value": { "description": "JSON value, or canonical base64 string when kind is binary." } } } } } }, "responses": { "201": { "description": "Created record" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/data/{recordId}": {
+      "parameters": [{ "$ref": "#/components/parameters/RecordId" }],
+      "get": { "operationId": "getRecord", "responses": { "200": { "description": "Generic record" }, "default": { "$ref": "#/components/responses/Error" } } },
+      "put": { "operationId": "updateRecord", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["baseVersion", "value"], "properties": { "baseVersion": { "type": "integer", "minimum": 1 }, "value": {} } } } } }, "responses": { "200": { "description": "Updated record" }, "default": { "$ref": "#/components/responses/Error" } } },
+      "delete": { "operationId": "deleteRecord", "responses": { "204": { "description": "Deleted" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/data/{recordId}/members": {
+      "parameters": [{ "$ref": "#/components/parameters/RecordId" }],
+      "post": { "operationId": "grantRecordAccess", "requestBody": { "$ref": "#/components/requestBodies/RecordGrant" }, "responses": { "201": { "description": "Granted" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/data/{recordId}/members/{principalId}": {
+      "parameters": [{ "$ref": "#/components/parameters/RecordId" }, { "$ref": "#/components/parameters/PrincipalId" }],
+      "patch": { "operationId": "changeRecordAccess", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["role"], "properties": { "role": { "enum": ["viewer", "editor"] } } } } } }, "responses": { "200": { "description": "Updated grant" }, "default": { "$ref": "#/components/responses/Error" } } },
+      "delete": { "operationId": "revokeRecordAccess", "responses": { "204": { "description": "Revoked" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/queue/messages": {
+      "post": { "operationId": "sendQueueMessage", "summary": "Send JSON to the current user's project queue", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["value"], "properties": { "value": { "description": "JSON value; serialized size at most 32 KiB." } } } } } }, "responses": { "201": { "description": "Message ID" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/queue/messages/receive": {
+      "post": { "operationId": "receiveQueueMessage", "summary": "Lease one message for 30 seconds", "responses": { "200": { "description": "Message or null" }, "default": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/queue/messages/{messageId}": {
+      "parameters": [{ "name": "messageId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+      "delete": { "operationId": "acknowledgeQueueMessage", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["receipt"], "properties": { "receipt": { "type": "string", "maxLength": 512 } } } } } }, "responses": { "204": { "description": "Acknowledged" }, "default": { "$ref": "#/components/responses/Error" } } }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" },
+      "project": { "type": "apiKey", "in": "header", "name": "X-Workspace-Project" }
+    },
+    "parameters": {
+      "WorkspaceId": { "name": "workspaceId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "AssessmentId": { "name": "assessmentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "RunId": { "name": "runId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "RecordId": { "name": "recordId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "PrincipalId": { "name": "principalId", "in": "path", "required": true, "description": "Tenant GUID and user object GUID joined by a colon.", "schema": { "type": "string" } }
+    },
+    "schemas": {
+      "Workspace": { "type": "object", "required": ["id", "name", "organization", "role", "createdAt"], "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" }, "organization": { "type": "string" }, "role": { "enum": ["owner", "participant"] }, "createdAt": { "type": "string", "format": "date-time" } } },
+      "Member": { "type": "object", "required": ["userId", "displayName", "role"], "properties": { "userId": { "type": "string", "description": "Tenant GUID and user object GUID joined by a colon." }, "displayName": { "type": "string" }, "role": { "enum": ["owner", "participant"] }, "joinedAt": { "type": "string", "format": "date-time" } } },
+      "Assessment": { "type": "object", "required": ["id", "title", "createdAt"], "properties": { "id": { "type": "string", "format": "uuid" }, "title": { "type": "string" }, "createdAt": { "type": "string", "format": "date-time" }, "participants": { "type": "array", "items": { "type": "string" } } } },
+      "Run": { "type": "object", "required": ["id", "version", "createdAt", "createdBy", "updatedAt"], "properties": { "id": { "type": "string", "format": "uuid" }, "version": { "type": "integer", "minimum": 1 }, "createdAt": { "type": "string", "format": "date-time" }, "createdBy": { "type": "string" }, "updatedAt": { "type": "string", "format": "date-time" }, "dataset": { "description": "One JSON value, at most 1 MiB when serialized as UTF-8. Omitted from run lists." } } }
+    },
+    "requestBodies": {
+      "NewRun": { "required": true, "description": "The serialized dataset is limited to 1 MiB; the request body is limited to 1 MiB plus 256 bytes.", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["dataset"], "properties": { "dataset": {} } } } } },
+      "UpdateRun": { "required": true, "description": "The serialized dataset is limited to 1 MiB; the request body is limited to 1 MiB plus 256 bytes.", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["dataset", "baseVersion"], "properties": { "dataset": {}, "baseVersion": { "type": "integer", "minimum": 1 } } } } } },
+      "PrincipalGrant": { "required": true, "description": "The principal must belong to the caller's tenant. displayName is a user-supplied label, not identity proof.", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["tenantId", "objectId"], "properties": { "tenantId": { "type": "string", "format": "uuid" }, "objectId": { "type": "string", "format": "uuid" }, "displayName": { "type": "string", "maxLength": 200 } } } } } },
+      "RecordGrant": { "required": true, "description": "The principal must belong to the caller's tenant. displayName is a user-supplied label, not identity proof.", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["tenantId", "objectId", "role"], "properties": { "tenantId": { "type": "string", "format": "uuid" }, "objectId": { "type": "string", "format": "uuid" }, "displayName": { "type": "string", "maxLength": 200 }, "role": { "enum": ["viewer", "editor"] } } } } } }
+    },
+    "responses": {
+      "Run": { "description": "Run and its dataset", "content": { "application/json": { "schema": { "type": "object", "required": ["run"], "properties": { "run": { "$ref": "#/components/schemas/Run" } } } } } },
+      "Error": { "description": "Request failed", "content": { "application/json": { "schema": { "type": "object", "required": ["error", "requestId"], "properties": { "error": { "type": "object", "required": ["code", "message"], "properties": { "code": { "type": "string" }, "message": { "type": "string" }, "details": {} } }, "requestId": { "type": "string" } } } } } }
+    }
+  }
+}

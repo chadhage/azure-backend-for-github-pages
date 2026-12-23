@@ -29,15 +29,17 @@ export function uuid(value, label = 'ID') {
   return value.toLowerCase();
 }
 
-export function emailAddress(value) {
-  const email = text(value, 'email', 254);
-  const parts = email.toLowerCase().split('@');
-  if (parts.length !== 2 || parts[0].length > 64 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(parts[0]) ||
-      parts[0].startsWith('.') || parts[0].endsWith('.') || parts[0].includes('..') ||
-      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(parts[1])) {
-    fail(400, 'invalid_payload', 'email must be a valid mailbox address.');
-  }
-  return email;
+export function principal(value) {
+  const tenantId = uuid(value.tenantId, 'tenant ID');
+  const objectId = uuid(value.objectId, 'user object ID');
+  const displayName = value.displayName === undefined ? 'Microsoft account' : text(value.displayName, 'displayName', 200);
+  return { id: `${tenantId}:${objectId}`, tenantId, displayName };
+}
+
+export function principalId(value) {
+  const parts = value.split(':');
+  if (parts.length !== 2) fail(400, 'invalid_payload', 'Invalid member ID.');
+  return `${uuid(parts[0], 'tenant ID')}:${uuid(parts[1], 'user object ID')}`;
 }
 
 export function memberRole(value) {
@@ -51,7 +53,7 @@ export function onlyKeys(value, allowed, label = 'body') {
   }
 }
 
-export function validateJson(value) {
+export function validateJson(value, { maxStringLength = 16000 } = {}) {
   let nodes = 0;
   let keys = 0;
   function visit(item, depth) {
@@ -59,7 +61,7 @@ export function validateJson(value) {
     if (item === null || typeof item === 'boolean') return;
     if (typeof item === 'number' && Number.isFinite(item)) return;
     if (typeof item === 'string') {
-      if (item.length > 16000 || !item.isWellFormed() || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(item)) {
+      if (item.length > maxStringLength || !item.isWellFormed() || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(item)) {
         fail(400, 'invalid_payload', 'A JSON string exceeds the text limit or contains control characters.');
       }
       return;
@@ -86,12 +88,13 @@ export function validateJson(value) {
   return value;
 }
 
-export async function readJson(request) {
+export async function readJson(request, options) {
+  const maxBodyBytes = options?.maxBodyBytes ?? MAX_BODY_BYTES;
   const type = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
   if (type !== 'application/json') fail(415, 'unsupported_media_type', 'Use application/json.');
   const length = request.headers.get('content-length');
-  if (length && (!/^\d+$/.test(length) || Number(length) > MAX_BODY_BYTES)) {
-    fail(413, 'payload_too_large', 'Request bodies must not exceed 1 MiB.');
+  if (length && (!/^\d+$/.test(length) || Number(length) > maxBodyBytes)) {
+    fail(413, 'payload_too_large', `Request bodies must not exceed ${maxBodyBytes} bytes.`);
   }
   if (request.headers.has('content-encoding') && request.headers.get('content-encoding') !== 'identity') {
     fail(415, 'unsupported_media_type', 'Encoded request bodies are not supported.');
@@ -105,9 +108,9 @@ export async function readJson(request) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BODY_BYTES) {
+      if (size > maxBodyBytes) {
         await reader.cancel().catch(() => {});
-        fail(413, 'payload_too_large', 'Request bodies must not exceed 1 MiB.');
+        fail(413, 'payload_too_large', `Request bodies must not exceed ${maxBodyBytes} bytes.`);
       }
       chunks.push(value);
     }
@@ -124,7 +127,7 @@ export async function readJson(request) {
   } catch {
     fail(400, 'invalid_json', 'A valid JSON object is required.');
   }
-  return object(validateJson(parsed));
+  return object(validateJson(parsed, options));
 }
 
 function packetId(value, label) {

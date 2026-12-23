@@ -55,5 +55,28 @@ resource releases 'Microsoft.Storage/storageAccounts/blobServices/containers@202
   }
 }
 
+resource workspaces 'Microsoft.Storage/storageAccounts/blobServices/containers@2026-09-01' = {
+  parent: blobs
+  name: 'workspace-data'
+  properties: {
+    publicAccess: 'None'
+  }
+}
+
+resource tables 'Microsoft.Storage/storageAccounts/tableServices@2023-05-01' = {
+  parent: account
+  name: 'default'
+}
+
+resource workspaceTable 'Microsoft.Storage/storageAccounts/tableServices/tables@2023-05-01' = {
+  parent: tables
+  name: 'Workspaces'
+}
+
+resource queues 'Microsoft.Storage/storageAccounts/queueServices@2023-05-01' = {
+  parent: account
+  name: 'default'
+}
+
 output resourceId string = account.id
 output deploymentContainerUri string = '${account.properties.primaryEndpoints.blob}${releases.name}'

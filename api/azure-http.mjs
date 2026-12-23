@@ -13,7 +13,8 @@ export function createAzureHandler(getHandler = getProductionApp) {
         ...(hasBody ? { body: request.body, duplex: 'half' } : {}),
       });
       response = await handle(standard);
-    } catch {
+    } catch (error) {
+      console.error('Workspace API initialization failed', { errorName: error?.name, statusCode: error?.statusCode });
       response = errorResponse(new ApiError(503, 'service_unavailable', 'The workspace API is not configured or is temporarily unavailable.'));
     }
     return {

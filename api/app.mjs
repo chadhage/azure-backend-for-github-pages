@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError, errorResponse, fail, jsonResponse, secureResponse } from './errors.mjs';
 import { createProjectRegistry, GUID } from './projects.mjs';
-import { invitationRoute } from './invitations.mjs';
-import { workspaceRoute } from './workspaces.mjs';
-import { takeRate } from './store.mjs';
+import { listAccessibleAssessments, storageWorkspaceRoute } from './storage-workspaces.mjs';
+import { storageDataRoute } from './storage-data.mjs';
+import { storageQueueRoute } from './storage-queue.mjs';
+import openapi from './openapi.json' with { type: 'json' };
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 const ALLOWED_HEADERS = ['authorization', 'content-type', 'x-workspace-project'];
@@ -51,13 +52,14 @@ function identity(principal, project) {
   return { id: principal.id.toLowerCase(), clientId: principal.clientId.toLowerCase(), displayName: name || 'Microsoft account' };
 }
 
-export function createApp({ db, authenticate, mailer, projects, codeSecret, clock = () => new Date() }) {
-  if (!db || typeof db.query !== 'function' || typeof db.transaction !== 'function' ||
-      typeof authenticate !== 'function' || typeof mailer?.send !== 'function') {
-    throw new Error('Database, authentication, and mail-acceptance adapters are required.');
-  }
-  if (typeof codeSecret !== 'string' || Buffer.byteLength(codeSecret) < 32 || Buffer.byteLength(codeSecret) > 512) {
-    throw new Error('A 32–512 byte INVITE_CODE_SECRET is required.');
+export function createStorageApp({ storage, authenticate, projects, clock = () => new Date() }) {
+  if (typeof storage?.projects?.read !== 'function' || typeof storage.projects.list !== 'function' || typeof storage.projects.update !== 'function' ||
+      typeof storage?.workspaces?.read !== 'function' || typeof storage.workspaces.list !== 'function' ||
+      typeof storage.workspaces.update !== 'function' || typeof storage.workspaces.readRun !== 'function' ||
+      typeof storage.workspaces.writeRun !== 'function' || typeof storage.workspaces.listRuns !== 'function' ||
+      typeof storage?.queues?.forUser !== 'function' ||
+      typeof authenticate !== 'function') {
+    throw new Error('Storage and authentication adapters are required.');
   }
   const registry = projects instanceof Map ? new Map(projects) : createProjectRegistry(projects);
   if (!registry.size) throw new Error('An explicit workspace project registry is required.');
@@ -74,43 +76,39 @@ export function createApp({ db, authenticate, mailer, projects, codeSecret, cloc
         fail(403, 'origin_forbidden', 'This origin is not registered for the project.');
       }
       origin = requestedOrigin;
-      let principal;
-      try {
-        principal = await authenticate(request, project);
-      } catch (error) {
-        if (error instanceof ApiError) throw error;
-        throw new ApiError(401, 'invalid_token', 'A valid delegated Microsoft access token is required.');
-      }
-      const user = identity(principal, project);
+      const user = identity(await authenticate(request, project), project);
       const now = new Date(clock());
       if (!Number.isFinite(now.getTime())) throw new Error('Invalid application clock.');
-      await db.query(`
-        INSERT INTO workspace_users (project_id, id, display_name, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $4)
-        ON CONFLICT (project_id, id) DO UPDATE SET display_name = $3, updated_at = $4
-      `, [project.id, user.id, user.displayName, now]);
-      const limited = await takeRate(db, project.id, `requests:${user.id}`, 300, 60000, now);
-      if (limited) throw limited;
       let segments;
       try {
         segments = url.pathname.slice(4).replace(/\/$/, '').split('/').filter(Boolean).map(decodeURIComponent);
       } catch {
         fail(400, 'invalid_path', 'Invalid URL path.');
       }
-      const context = { db, project, user, now, mailer, codeSecret };
       let response;
       if (segments.length === 1 && segments[0] === 'session' && request.method === 'GET') {
         response = jsonResponse({
           user: { id: user.id, displayName: user.displayName },
           project: { id: project.id, repository: project.repository, name: project.name },
         });
+      } else if (segments.length === 1 && segments[0] === 'openapi.json' && request.method === 'GET') {
+        response = jsonResponse(openapi);
+      } else if (segments.length === 1 && segments[0] === 'assessments' && request.method === 'GET') {
+        response = await listAccessibleAssessments(storage.workspaces, project.id, user);
       } else {
-        response = await invitationRoute(request, context, segments)
-          ?? await workspaceRoute(request, context, segments);
+        const context = {
+          store: storage.projects, workspaces: storage.workspaces, queues: storage.queues, project, user, now,
+        };
+        response = await storageWorkspaceRoute(request, context, segments)
+          ?? await storageDataRoute(request, context, segments)
+          ?? await storageQueueRoute(request, context, segments);
       }
       if (!response) fail(404, 'not_found', 'API route not found.');
       return cors(secureResponse(response, requestId), origin);
     } catch (error) {
+      if (!(error instanceof ApiError)) {
+        console.error('Workspace request failed', { requestId, errorName: error?.name, statusCode: error?.statusCode });
+      }
       return cors(errorResponse(error, requestId), origin);
     }
   };
